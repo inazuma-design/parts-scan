@@ -31,7 +31,7 @@
   .pill{font-size:14px;font-weight:700;color:var(--ink-sub);background:var(--bg-soft);border-radius:999px;padding:3px 10px;white-space:nowrap}
   .pill.has{background:var(--accent);color:#fff}
   .seg{display:flex;gap:2px;margin-top:8px}
-  .seg button{flex:1;font:inherit;font-size:17px;font-weight:700;padding:12px 6px;border:0;background:none;color:var(--ink-sub);
+  .seg button{flex:1;font:inherit;font-size:16px;font-weight:700;padding:12px 2px;white-space:nowrap;border:0;background:none;color:var(--ink-sub);
     border-bottom:3px solid transparent}
   .seg button.on{color:var(--ink);border-bottom-color:var(--accent)}
   main{padding:16px 16px 0;max-width:560px;margin:0 auto}
@@ -90,6 +90,30 @@
   .tag.in{background:var(--ok-soft);color:var(--ok)} .tag.use{background:var(--accent-soft);color:var(--accent)}
   .tag.sent{background:var(--bg-soft);color:var(--ink-sub)}
   .del{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink-sub);border-radius:8px;padding:5px 10px;flex:none}
+  .edit{font:inherit;font-size:14px;font-weight:700;border:1px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:8px;padding:5px 10px;flex:none}
+  /* 在庫を見る */
+  .stk{border-top:1px solid var(--line)} .stk:first-child{border-top:0}
+  .stk>button{font:inherit;width:100%;display:flex;gap:10px;align-items:center;text-align:left;background:none;border:0;padding:12px 0;color:var(--ink)}
+  .stk .nm{flex:1;min-width:0}
+  .stk .no{font-weight:700;word-break:break-all}
+  .stk .pn{font-size:13px;color:var(--ink-sub)}
+  .stk .nums{font-size:13px;color:var(--ink-sub);text-align:right;white-space:nowrap}
+  .stk .net{display:block;font-size:20px;font-weight:700;color:var(--ink)}
+  .stk .net.minus{color:var(--accent)}
+  .stk .arrow{color:var(--ink-sub);font-size:14px;flex:none;transition:transform .15s}
+  .stk.open .arrow{transform:rotate(90deg)}
+  .stk .recs{display:none;padding:0 0 10px} .stk.open .recs{display:block}
+  .stk .recs .list li{padding:8px 0}
+  .lock{font-size:12px;color:var(--ink-sub);flex:none;max-width:7em;text-align:right;line-height:1.3}
+  /* 修正シート */
+  #sheet{position:fixed;inset:0;z-index:40;display:none;background:rgba(0,0,0,.4);align-items:flex-end;justify-content:center}
+  #sheet.on{display:flex}
+  #sheet .panel{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:14px 14px 0 0;
+    padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+  #sheet .phead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  #sheet .phead h2{font-size:17px;margin:0}
+  #sheet .acts{display:flex;gap:10px;margin-top:6px}
+  #sheet .acts .btn{flex:1}
   /* 下の固定バー */
   .bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);
     padding:10px 16px calc(10px + env(safe-area-inset-bottom));z-index:20}
@@ -119,6 +143,7 @@
   <div class="seg">
     <button data-page="in" class="on">入荷</button>
     <button data-page="use">使用</button>
+    <button data-page="stock">在庫</button>
     <button data-page="send">送る・設定</button>
   </div>
 </header>
@@ -180,6 +205,16 @@
   </div>
 </section>
 
+<!-- ===== 在庫を見る ===== -->
+<section class="page" id="page-stock">
+  <div class="card">
+    <h2>在庫を見る</h2>
+    <p class="lead">このスマホに保存した入荷・使用を品番ごとにまとめています（PCの残数ではありません）。品番を押すと中身が開き、未送信のものは「直す」で修正できます。</p>
+    <div class="field"><input id="stkQ" autocomplete="off" autocapitalize="characters" placeholder="品番・品名・VINでさがす"></div>
+    <div id="stkList"></div>
+  </div>
+</section>
+
 <!-- ===== 送る・設定 ===== -->
 <section class="page" id="page-send">
   <div class="card">
@@ -215,6 +250,34 @@
   <div class="guide"></div>
   <div class="msg" id="scanMsg">カメラを起動しています…</div>
 </div>
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="edTitle">
+  <div class="panel">
+    <div class="phead"><h2 id="edTitle">修正</h2><button class="del" id="edClose">閉じる</button></div>
+    <div class="field"><label>区分</label>
+      <select id="edKind"><option value="stock">ストックオーダー</option><option value="repair">お客様修理（VIN発注）</option></select></div>
+    <div class="field"><label>品番<span class="req">必須</span></label>
+      <input id="edPartNo" class="mono" autocomplete="off" autocapitalize="characters"></div>
+    <div class="field"><label>品名</label><input id="edPartName" autocomplete="off"></div>
+    <div class="two">
+      <div class="field"><label>数量<span class="req">必須</span></label><input type="number" inputmode="numeric" id="edQty" min="1"></div>
+      <div class="field"><label id="edDateLabel">日付</label><input type="date" id="edDate"></div>
+    </div>
+    <div id="edUseOnly">
+      <div class="field"><label>使用先VIN（17桁）<span class="req" id="edVinReq">必須</span></label>
+        <input id="edVin" class="mono" maxlength="17" autocomplete="off" autocapitalize="characters" style="letter-spacing:0"></div>
+      <div class="two">
+        <div class="field"><label>RO番号</label><input id="edRo" class="mono" autocomplete="off"></div>
+        <div class="field"><label>車種</label>
+          <select id="edModel"><option value="">（未選択）</option><option>Model 3</option><option>Model Y</option><option>YL</option><option>Model S</option><option>Model X</option></select></div>
+      </div>
+    </div>
+    <div class="field"><label>備考</label><input id="edNote" autocomplete="off"></div>
+    <div class="acts">
+      <button class="btn small danger" id="edDel">削除</button>
+      <button class="btn" id="edSave">修正を保存</button>
+    </div>
+  </div>
+</div>
 <div id="toast"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@undecaf/zbar-wasm@0.11.0/dist/inlined/index.js"></script>
@@ -246,6 +309,7 @@ $$('.seg button').forEach(b=> b.onclick=()=>{
   $$('.seg button').forEach(x=>x.classList.remove('on')); b.classList.add('on');
   $$('.page').forEach(p=>p.classList.remove('on')); $('#page-'+b.dataset.page).classList.add('on');
   if(b.dataset.page==='send') renderPend();
+  if(b.dataset.page==='stock') renderStock();
   window.scrollTo(0,0);
 });
 $('#btnGoSend').onclick=()=> $$('.seg button').find(b=>b.dataset.page==='send').click();
@@ -357,13 +421,100 @@ function renderPend(){
     const tag=i.sent?'<span class="tag sent">送信済み</span>':(i.type==='in'?'<span class="tag in">入荷</span>':'<span class="tag use">使用</span>');
     const sub=[i.date, i.kind==='stock'?'ストック':'お客様修理', i.vin?('VIN '+i.vin):'', i.ro||''].filter(Boolean).join('　');
     return `<li class="${i.sent?'sent':''}"><div class="body"><div class="t1">${tag}${esc(i.partNo)} ×${i.qty}${i.partName?'　'+esc(i.partName):''}</div>
-      <div class="t2">${esc(sub)}</div></div><button class="del" data-del="${i.id}">削除</button></li>`;
+      <div class="t2">${esc(sub)}</div></div>${i.sent?'':`<button class="edit" data-edit="${i.id}">直す</button>`}<button class="del" data-del="${i.id}">削除</button></li>`;
   }).join('');
   ul.querySelectorAll('[data-del]').forEach(b=> b.onclick=()=>{
     if(!confirm('この1件を消しますか？')) return;
     DB.items=DB.items.filter(i=>i.id!==b.dataset.del); save(); updatePill(); renderPend();
   });
+  ul.querySelectorAll('[data-edit]').forEach(b=> b.onclick=()=>openEdit(b.dataset.edit));
 }
+
+/* =====================================================================
+   在庫を見る（品番ごとのまとめ）と修正
+   ===================================================================== */
+const openParts=new Set();
+function itemSub(i){
+  return [i.date, i.kind==='stock'?'ストック':'お客様修理', i.vin?('VIN '+i.vin):'', i.ro||'', i.model||'', i.note||''].filter(Boolean).join('　');
+}
+function renderStock(){
+  const box=$('#stkList'), q=$('#stkQ').value.trim().toUpperCase();
+  const groups={};
+  DB.items.forEach(i=>{
+    const g=groups[i.partNo]||(groups[i.partNo]={partNo:i.partNo, name:'', inQ:0, useQ:0, items:[], last:''});
+    if(i.type==='in') g.inQ+=i.qty; else g.useQ+=i.qty;
+    if(!g.name) g.name=i.partName||'';
+    g.items.push(i); if((i.at||'')>g.last) g.last=i.at||'';
+  });
+  let list=Object.values(groups);
+  list.forEach(g=>{ if(!g.name) g.name=DB.parts[g.partNo]||''; });
+  if(q) list=list.filter(g=> g.partNo.includes(q) || g.name.toUpperCase().includes(q) || g.items.some(i=>(i.vin||'').includes(q) || (i.ro||'').toUpperCase().includes(q)));
+  list.sort((a,b)=> b.last.localeCompare(a.last));
+  if(!list.length){ box.innerHTML=`<p class="hint">${DB.items.length?'見つかりません。':'まだ保存したものはありません。'}</p>`; return; }
+  box.innerHTML=list.map(g=>{
+    const net=g.inQ-g.useQ;
+    const recs=g.items.slice().sort((a,b)=>(b.at||'').localeCompare(a.at||'')).map(i=>{
+      const tag=i.type==='in'?'<span class="tag in">入荷</span>':'<span class="tag use">使用</span>';
+      const right=i.sent?'<span class="lock">送信済み<br>直すならPCで</span>':`<button class="edit" data-edit="${i.id}">直す</button>`;
+      return `<li class="${i.sent?'sent':''}"><div class="body"><div class="t1">${tag}×${i.qty}${i.sent?'<span class="tag sent">送信済み</span>':''}</div>
+        <div class="t2">${esc(itemSub(i))}</div></div>${right}</li>`;
+    }).join('');
+    return `<div class="stk${openParts.has(g.partNo)?' open':''}" data-part="${esc(g.partNo)}">
+      <button type="button" aria-expanded="${openParts.has(g.partNo)}"><span class="arrow">▶</span>
+        <span class="nm"><span class="no mono">${esc(g.partNo)}</span><br><span class="pn">${esc(g.name||'（品名なし）')}</span></span>
+        <span class="nums"><span class="net${net<0?' minus':''}">${net>0?'+':''}${net}</span>入荷 ${g.inQ}／使用 ${g.useQ}</span></button>
+      <div class="recs"><ul class="list">${recs}</ul></div></div>`;
+  }).join('');
+  box.querySelectorAll('.stk>button').forEach(b=> b.onclick=()=>{
+    const d=b.parentElement, no=d.dataset.part;
+    if(openParts.has(no)) openParts.delete(no); else openParts.add(no);
+    d.classList.toggle('open'); b.setAttribute('aria-expanded', d.classList.contains('open'));
+  });
+  box.querySelectorAll('[data-edit]').forEach(b=> b.onclick=()=>openEdit(b.dataset.edit));
+}
+$('#stkQ').addEventListener('input', renderStock);
+
+let editId=null;
+function refreshLists(){ updatePill(); renderPend(); renderStock(); }
+function openEdit(id){
+  const i=DB.items.find(x=>x.id===id); if(!i) return;
+  if(i.sent) return toast('送信済みのものはPCで直してください', true);
+  editId=id;
+  $('#edTitle').textContent=(i.type==='in'?'入荷':'使用')+'を直す';
+  $('#edDateLabel').textContent=i.type==='in'?'入荷日':'使用日';
+  $('#edKind').value=i.kind; $('#edPartNo').value=i.partNo; $('#edPartName').value=i.partName||'';
+  $('#edQty').value=i.qty; $('#edDate').value=i.date||''; $('#edNote').value=i.note||'';
+  $('#edUseOnly').style.display=i.type==='use'?'':'none';
+  $('#edVin').value=i.vin||''; $('#edRo').value=i.ro||''; $('#edModel').value=i.model||'';
+  edVinReq();
+  $('#sheet').classList.add('on');
+}
+function closeEdit(){ editId=null; $('#sheet').classList.remove('on'); }
+function edVinReq(){ $('#edVinReq').style.display=$('#edKind').value==='stock'?'':'none'; }
+$('#edKind').addEventListener('change', edVinReq);
+$('#edVin').addEventListener('input', e=>{ e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,''); });
+$('#edClose').onclick=closeEdit;
+$('#sheet').addEventListener('click', e=>{ if(e.target.id==='sheet') closeEdit(); });
+$('#edSave').onclick=()=>{
+  const i=DB.items.find(x=>x.id===editId); if(!i) return closeEdit();
+  const kind=$('#edKind').value, partNo=$('#edPartNo').value.trim().toUpperCase(), qty=parseInt($('#edQty').value,10);
+  if(!partNo) return toast('品番を入れてください', true);
+  if(!(qty>0)) return toast('数量は1以上です', true);
+  const upd={kind, partNo, qty, date:$('#edDate').value||i.date, note:$('#edNote').value.trim(),
+    partName:$('#edPartName').value.trim() || DB.parts[partNo] || ''};
+  if(i.type==='use'){
+    const vin=$('#edVin').value.trim().toUpperCase();
+    if(kind==='stock' && !vin) return toast('ストックオーダー分は使用先VINが必要です', true);
+    if(vin && vin.length!==17) return toast('VINは17桁で入れてください', true);
+    Object.assign(upd, {vin, ro:$('#edRo').value.trim(), model:$('#edModel').value});
+  }
+  Object.assign(i, upd, {edited:new Date().toISOString()});
+  save(); closeEdit(); refreshLists(); toast('修正しました');
+};
+$('#edDel').onclick=()=>{
+  if(!editId || !confirm('この1件を消しますか？')) return;
+  DB.items=DB.items.filter(x=>x.id!==editId); save(); closeEdit(); refreshLists(); toast('消しました');
+};
 function syncText(){
   const items=DB.items.filter(i=>!i.sent);
   const body=JSON.stringify({v:1, from:'iPhone', at:new Date().toISOString(),
